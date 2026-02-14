@@ -27,6 +27,23 @@ This repository contains the implementation for our CS706 Software Mining and An
 
 ---
 
+## 🎯 Scope: Why Python Only?
+
+Our initial experiments focus on **Python only**, with extension to Java and C++ as secondary objectives. This scoping decision is based on:
+
+| Reason | Explanation |
+|--------|-------------|
+| **Tool Maturity** | Joern's CPG extraction has the most mature and stable support for Python |
+| **Research Coverage** | Python is the most heavily studied language in prior LLM attribution work |
+| **Structural Distinctiveness** | Python's dynamic typing and concise syntax create distinctive structural patterns |
+| **Dataset Availability** | CoDET-M4's Python subset is well-balanced across all 6 classes |
+
+**Future Work**: Extension to Java and C++ via language-agnostic graph abstractions (CPGs provide a unified representation across languages).
+
+> **Reference**: This scoping aligns with literature findings that "Python is both heavily studied and structurally distinctive, making it an ideal first target for graph-based LLM authorship analysis" (Undermind Literature Review, 2025).
+
+---
+
 ## 📅 Project Timeline
 
 | Week | Dates | Phase | Milestone |
@@ -143,14 +160,18 @@ joern --version
 
 ## 📊 Dataset
 
-We use the **CoDET-M4** benchmark dataset:
+We use the **CoDET-M4** benchmark dataset for our primary evaluation.
+
+### Dataset Details
 
 | Property | Value |
 |----------|-------|
-| Source | [HuggingFace: DaniilOr/CoDET-M4](https://huggingface.co/datasets/DaniilOr/CoDET-M4) |
-| Language | Python (primary evaluation) |
-| Classes | 6 (GPT-4o, CodeLlama, Llama3.1, Nxcode, CodeQwen1.5, Human) |
-| Split | 80% train / 10% val / 10% test |
+| **Source** | [HuggingFace: DaniilOr/CoDET-M4](https://huggingface.co/datasets/DaniilOr/CoDET-M4) |
+| **Paper** | Orel et al. (2025). "CoDet-M4: Detecting Machine-Generated Code in Multi-Lingual, Multi-Generator and Multi-Domain Settings" [[arXiv]](https://arxiv.org/abs/2501.xxxxx) |
+| **Language** | Python (primary evaluation) |
+| **Task** | 6-class multi-class authorship attribution |
+| **Classes** | GPT-4o, CodeLlama, Llama3.1, Nxcode, CodeQwen1.5, Human |
+| **Split** | 80% train / 10% val / 10% test |
 
 ### Download & Prepare Data
 
@@ -186,10 +207,23 @@ model = CodeAuthorshipGNN(
 
 ### Baselines
 
-| Model | Reported Accuracy | Reference |
-|-------|-------------------|-----------|
-| UniXcoder | 79.35% | [microsoft/unixcoder-base](https://huggingface.co/microsoft/unixcoder-base) |
-| CodeT5 | 78.25% | [Salesforce/codet5-base](https://huggingface.co/Salesforce/codet5-base) |
+We compare against transformer baselines reported in the **CoDET-M4** paper (Orel et al., 2025), Table 7:
+
+| Model | Task | Accuracy | F1 Score | Paper |
+|-------|------|----------|----------|-------|
+| **UniXcoder** | 6-class attribution | **79.35%** | 66.33% | [Guo et al., 2022](https://arxiv.org/abs/2203.03850) |
+| **CodeT5** | 6-class attribution | **78.25%** | 62.45% | [Wang et al., 2023](https://arxiv.org/abs/2305.07922) |
+| CatBoost + AST features | 6-class attribution | 66.19% | 45.42% | — |
+
+> **Note**: These are **multi-class authorship attribution** accuracies (6 classes: 5 LLMs + Human), not binary detection. For binary human-vs-LLM detection, the same models achieve ~98% accuracy.
+
+### Model References
+
+| Model | HuggingFace | Paper |
+|-------|-------------|-------|
+| UniXcoder | [microsoft/unixcoder-base](https://huggingface.co/microsoft/unixcoder-base) | "UniXcoder: Unified Cross-Modal Pre-training for Code Representation" (ACL 2022) |
+| CodeT5 | [Salesforce/codet5-base](https://huggingface.co/Salesforce/codet5-base) | "CodeT5+: Open Code Large Language Models for Code Understanding and Generation" (EMNLP 2023) |
+| CodeBERT | [microsoft/codebert-base](https://huggingface.co/microsoft/codebert-base) | "CodeBERT: A Pre-Trained Model for Programming and Natural Languages" (EMNLP 2020) |
 
 ---
 
@@ -231,8 +265,10 @@ python main_train.py --model_type gnn --contrastive --epochs 50
 
 ### Primary Metrics
 
+Following the CoDET-M4 evaluation protocol:
 - **Accuracy**: Overall classification accuracy
 - **Macro F1-Score**: Average F1 across all classes (handles class imbalance)
+- **Precision / Recall**: Per-class and macro-averaged
 
 ### Run Evaluation
 
@@ -300,39 +336,19 @@ python -c "import torch; print(torch.cuda.is_available())"
 | **D** | Baselines, Trainer | `src/models/*_baseline.py`, `src/training/trainer.py` |
 | **E** | Integration, GPU operations | `main_train.py`, `RUN_CARD.md` |
 
-See [task_tracker.csv](./task_tracker.csv) for detailed task breakdown with deadlines.
-
----
-
-## 📚 References
-
-### Dataset
-- CoDET-M4: [DaniilOr/CoDET-M4](https://huggingface.co/datasets/DaniilOr/CoDET-M4)
-
-### Tools
-- Joern: [https://joern.io/](https://joern.io/) | [Documentation](https://docs.joern.io/)
-- PyTorch Geometric: [https://pytorch-geometric.readthedocs.io/](https://pytorch-geometric.readthedocs.io/)
-
-### Baseline Models
-- UniXcoder: [Paper](https://arxiv.org/abs/2203.03850) | [Model](https://huggingface.co/microsoft/unixcoder-base)
-- CodeT5: [Paper](https://arxiv.org/abs/2305.07922) | [Model](https://huggingface.co/Salesforce/codet5-base)
-- CodeBERT: [Paper](https://arxiv.org/abs/2002.08155) | [Model](https://huggingface.co/microsoft/codebert-base)
-
-### Related Work
-- CLIP (Contrastive Learning): [Paper](https://arxiv.org/abs/2103.00020)
-- Graph Neural Networks for Code: [Survey](https://arxiv.org/abs/2211.01168)
-
 ---
 
 ## 🔬 Experimental Design
 
-### Primary Evaluation: Multi-Class Attribution
+### Primary Evaluation: 6-Class Multi-Class Attribution
 
-| Experiment | Model | Target |
-|------------|-------|--------|
-| EXP-1 | CPG-GNN (ours) | — |
-| EXP-2 | UniXcoder | 79.35% |
-| EXP-3 | CodeT5 | 78.25% |
+| Experiment | Model | Target Accuracy | Reference |
+|------------|-------|-----------------|-----------|
+| EXP-1 | CPG-GNN (ours) | — | This work |
+| EXP-2 | UniXcoder | 79.35% | CoDET-M4, Table 7 |
+| EXP-3 | CodeT5 | 78.25% | CoDET-M4, Table 7 |
+
+> **Task**: Given a code snippet, classify which of the 6 sources generated it (GPT-4o, CodeLlama, Llama3.1, Nxcode, CodeQwen1.5, or Human).
 
 ### Ablation Studies
 
@@ -343,22 +359,95 @@ See [task_tracker.csv](./task_tracker.csv) for detailed task breakdown with dead
 | GNN-SAGE | Replace GCNConv with SAGEConv |
 | No CodeBERT | Random node feature initialization |
 
-### Secondary Evaluation: Robustness
+### Secondary Evaluation: Robustness Under Transformations
 
-| Transformation | Type |
-|----------------|------|
-| Comment removal | Surface |
-| Whitespace normalization | Surface |
-| Variable renaming | Surface |
-| Code reformatting | Structural |
+| Transformation | Type | Tool |
+|----------------|------|------|
+| Comment removal | Surface | Regex / AST |
+| Whitespace normalization | Surface | autopep8 |
+| Variable renaming | Surface | Custom |
+| Code reformatting | Structural | black |
 
 **Metric**: Robustness ratio = (post-transformation accuracy) / (original accuracy)
 
-### Exploratory: Hybrid Detection
+### Exploratory: Hybrid Human-AI Detection
 
 - **Task**: Ternary classification (Pure Human / Pure LLM / Hybrid)
 - **Dataset**: CoDET-M4 hybrid samples (~1,000)
+- **Motivation**: CoDET-M4 reports current detectors "completely fail" on hybrid scenarios
 - **Note**: Both positive and negative results are valuable
+
+---
+
+## 📚 References
+
+### Primary Benchmark
+
+```bibtex
+@article{orel2025codet,
+  title={CoDet-M4: Detecting Machine-Generated Code in Multi-Lingual, Multi-Generator and Multi-Domain Settings},
+  author={Orel, Daniil and others},
+  journal={arXiv preprint},
+  year={2025}
+}
+```
+
+### Baseline Models
+
+```bibtex
+@inproceedings{guo2022unixcoder,
+  title={UniXcoder: Unified Cross-Modal Pre-training for Code Representation},
+  author={Guo, Daya and others},
+  booktitle={ACL},
+  year={2022}
+}
+
+@inproceedings{wang2023codet5,
+  title={CodeT5+: Open Code Large Language Models for Code Understanding and Generation},
+  author={Wang, Yue and others},
+  booktitle={EMNLP},
+  year={2023}
+}
+
+@inproceedings{feng2020codebert,
+  title={CodeBERT: A Pre-Trained Model for Programming and Natural Languages},
+  author={Feng, Zhangyin and others},
+  booktitle={EMNLP Findings},
+  year={2020}
+}
+```
+
+### Code Property Graphs
+
+```bibtex
+@inproceedings{yamaguchi2014cpg,
+  title={Modeling and Discovering Vulnerabilities with Code Property Graphs},
+  author={Yamaguchi, Fabian and others},
+  booktitle={IEEE S&P},
+  year={2014}
+}
+```
+
+### Contrastive Learning
+
+```bibtex
+@inproceedings{radford2021clip,
+  title={Learning Transferable Visual Models From Natural Language Supervision},
+  author={Radford, Alec and others},
+  booktitle={ICML},
+  year={2021}
+}
+```
+
+### Tools & Resources
+
+| Resource | Link |
+|----------|------|
+| CoDET-M4 Dataset | [HuggingFace](https://huggingface.co/datasets/DaniilOr/CoDET-M4) |
+| Joern CPG Tool | [joern.io](https://joern.io/) / [GitHub](https://github.com/joernio/joern) |
+| PyTorch Geometric | [Documentation](https://pytorch-geometric.readthedocs.io/) |
+| UniXcoder | [HuggingFace](https://huggingface.co/microsoft/unixcoder-base) |
+| CodeT5 | [HuggingFace](https://huggingface.co/Salesforce/codet5-base) |
 
 ---
 
